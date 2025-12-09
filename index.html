@@ -3,34 +3,136 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Real-time weather forecast application with live data for 200+ cities worldwide">
+    <meta name="keywords" content="weather, forecast, real-time, OpenWeather API, live weather">
+    <meta name="theme-color" content="#2575fc">
+    
+    <!-- Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://api.openweathermap.org">
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
-    <title>Weather App</title>
+    <title>Real-Time Weather Forecast | Live Weather Data</title>
 </head>
 <body>
     <div class="container">
-        <h1>Weather App</h1>
-        <div class="theme-toggle">
-            <button id="toggle-theme">Switch to Dark Mode</button>
+        <header class="app-header">
+            <h1>🌤️ Real-Time Weather Forecast</h1>
+            <p class="subtitle">Live weather data for 200+ cities worldwide</p>
+        </header>
+        
+        <div class="controls">
+            <button id="geolocation-button" class="geo-btn" title="Use my location">
+                📍 My Location
+            </button>
+            <button id="toggle-theme" class="theme-btn" title="Toggle theme">🌙</button>
         </div>
+        
         <div class="search">
-            <input type="text" class="searchbar" placeholder="Enter city name...">
-            <button id="search-button">Search</button>
+            <input type="text" class="searchbar" placeholder="Search for a city..." aria-label="City search">
+            <button id="search-button" aria-label="Search">🔍 Search</button>
         </div>
-        <div class="weather" id="weather">
-            <h2 class="city">Weather in <span id="city-name">Durgapur</span></h2>
-            <h1 class="temp" id="temp">45°C</h1>
-            <div class="flex">
-                <img src="" class="icon" id="weather-icon" alt="Weather Icon">
-                <div class="description" id="description">Cloudy</div>
+        
+        <!-- Popular Cities -->
+        <div class="popular-cities">
+            <h3>Popular Cities</h3>
+            <div class="city-chips">
+                <button class="city-chip" data-city="New York">New York</button>
+                <button class="city-chip" data-city="London">London</button>
+                <button class="city-chip" data-city="Tokyo">Tokyo</button>
+                <button class="city-chip" data-city="Paris">Paris</button>
+                <button class="city-chip" data-city="Dubai">Dubai</button>
+                <button class="city-chip" data-city="Mumbai">Mumbai</button>
+                <button class="city-chip" data-city="Sydney">Sydney</button>
+                <button class="city-chip" data-city="Singapore">Singapore</button>
             </div>
-            <div class="humidity" id="humidity">Humidity: 60%</div>
-            <div class="wind" id="wind">Wind speed: 6.2 km/h</div>
         </div>
+        
+        <!-- Loading State -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Fetching weather data...</p>
+        </div>
+        
+        <!-- Error State -->
+        <div class="error" id="error">
+            <p class="error-message">⚠️ <span id="error-text">City not found</span></p>
+            <button id="retry-button" class="retry-btn">Try Again</button>
+        </div>
+        
+        <!-- Weather Display -->
+        <div class="weather" id="weather">
+            <div class="weather-header">
+                <h2 class="city"><span id="city-name">Durgapur</span>, <span id="country">IN</span></h2>
+                <p class="timestamp" id="timestamp">Last updated: Just now</p>
+            </div>
+            
+            <div class="main-temp">
+                <img src="" class="icon" id="weather-icon" alt="Weather Icon">
+                <div class="temp-display">
+                    <h1 class="temp" id="temp">45°C</h1>
+                    <div class="description" id="description">Cloudy</div>
+                </div>
+            </div>
+            
+            <div class="feels-like" id="feels-like">
+                Feels like: <strong>43°C</strong>
+            </div>
+            
+            <div class="weather-details">
+                <div class="detail-card">
+                    <div class="detail-icon">💧</div>
+                    <div class="detail-info">
+                        <div class="detail-label">Humidity</div>
+                        <div class="detail-value" id="humidity">60%</div>
+                    </div>
+                </div>
+                
+                <div class="detail-card">
+                    <div class="detail-icon">💨</div>
+                    <div class="detail-info">
+                        <div class="detail-label">Wind Speed</div>
+                        <div class="detail-value" id="wind">6.2 km/h</div>
+                    </div>
+                </div>
+                
+                <div class="detail-card">
+                    <div class="detail-icon">🌡️</div>
+                    <div class="detail-info">
+                        <div class="detail-label">Pressure</div>
+                        <div class="detail-value" id="pressure">1013 hPa</div>
+                    </div>
+                </div>
+                
+                <div class="detail-card">
+                    <div class="detail-icon">👁️</div>
+                    <div class="detail-info">
+                        <div class="detail-label">Visibility</div>
+                        <div class="detail-value" id="visibility">10 km</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sun-times">
+                <div class="sun-time">
+                    <span class="sun-icon">🌅</span>
+                    <span id="sunrise">06:30 AM</span>
+                </div>
+                <div class="sun-time">
+                    <span class="sun-icon">🌇</span>
+                    <span id="sunset">06:00 PM</span>
+                </div>
+            </div>
+        </div>
+        
+        <footer class="app-footer">
+            <p>⚡ Average API response time: <strong id="api-time">1.2s</strong></p>
+            <p class="api-credit">Powered by OpenWeather API</p>
+        </footer>
     </div>
 </body>
 </html>
