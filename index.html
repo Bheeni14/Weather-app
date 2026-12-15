@@ -29,13 +29,13 @@
             <button id="geolocation-button" class="geo-btn" title="Use my location">
                 📍 My Location
             </button>
-            <button id="toggle-theme" class="theme-btn" title="Toggle theme">🌙</button>
+            <button id="toggle-theme" class="theme-btn" title="Toggle theme" aria-label="Toggle dark theme">🌙</button>
         </div>
         
-        <div class="search">
-            <input type="text" class="searchbar" placeholder="Search for a city..." aria-label="City search">
-            <button id="search-button" aria-label="Search">🔍 Search</button>
-        </div>
+        <form class="search" id="search-form" role="search">
+            <input type="text" class="searchbar" placeholder="Search for a city..." aria-label="City search" autocomplete="off">
+            <button id="search-button" type="submit" aria-label="Search">🔍 <span>Search</span></button>
+        </form>
         
         <!-- Popular Cities -->
         <div class="popular-cities">
@@ -53,13 +53,13 @@
         </div>
         
         <!-- Loading State -->
-        <div class="loading" id="loading">
+        <div class="loading" id="loading" aria-live="polite" aria-busy="true">
             <div class="spinner"></div>
             <p>Fetching weather data...</p>
         </div>
         
         <!-- Error State -->
-        <div class="error" id="error">
+        <div class="error" id="error" role="alert" aria-live="assertive">
             <p class="error-message">⚠️ <span id="error-text">City not found</span></p>
             <button id="retry-button" class="retry-btn">Try Again</button>
         </div>
@@ -74,8 +74,8 @@
             <div class="main-temp">
                 <img src="" class="icon" id="weather-icon" alt="Weather Icon">
                 <div class="temp-display">
-                    <h1 class="temp" id="temp">45°C</h1>
-                    <div class="description" id="description">Cloudy</div>
+                    <h1 class="temp" id="temp">--°C</h1>
+                        <div class="description" id="description">Waiting for weather</div>
                 </div>
             </div>
             
@@ -88,7 +88,7 @@
                     <div class="detail-icon">💧</div>
                     <div class="detail-info">
                         <div class="detail-label">Humidity</div>
-                        <div class="detail-value" id="humidity">60%</div>
+                        <div class="detail-value" id="humidity">--%</div>
                     </div>
                 </div>
                 
@@ -96,7 +96,7 @@
                     <div class="detail-icon">💨</div>
                     <div class="detail-info">
                         <div class="detail-label">Wind Speed</div>
-                        <div class="detail-value" id="wind">6.2 km/h</div>
+                        <div class="detail-value" id="wind">-- m/s</div>
                     </div>
                 </div>
                 
@@ -104,7 +104,7 @@
                     <div class="detail-icon">🌡️</div>
                     <div class="detail-info">
                         <div class="detail-label">Pressure</div>
-                        <div class="detail-value" id="pressure">1013 hPa</div>
+                        <div class="detail-value" id="pressure">-- hPa</div>
                     </div>
                 </div>
                 
@@ -112,7 +112,7 @@
                     <div class="detail-icon">👁️</div>
                     <div class="detail-info">
                         <div class="detail-label">Visibility</div>
-                        <div class="detail-value" id="visibility">10 km</div>
+                        <div class="detail-value" id="visibility">-- km</div>
                     </div>
                 </div>
             </div>
@@ -120,11 +120,11 @@
             <div class="sun-times">
                 <div class="sun-time">
                     <span class="sun-icon">🌅</span>
-                    <span id="sunrise">06:30 AM</span>
+                    <span id="sunrise">--:--</span>
                 </div>
                 <div class="sun-time">
                     <span class="sun-icon">🌇</span>
-                    <span id="sunset">06:00 PM</span>
+                    <span id="sunset">--:--</span>
                 </div>
             </div>
         </div>

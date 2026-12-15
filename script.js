@@ -1,6 +1,8 @@
 // API Configuration
 const apiKey = '1274d7780f57033ed9118ea96db99182';
 const API_BASE_URL = 'https://api.openweathermap.org/data/2.5';
+const DEFAULT_CITY = 'New York';
+const REQUEST_TIMEOUT_MS = 10000;
 
 // DOM Elements
 const searchButton = document.getElementById('search-button');
@@ -14,6 +16,7 @@ const geolocationButton = document.getElementById('geolocation-button');
 const toggleThemeButton = document.getElementById('toggle-theme');
 const cityChips = document.querySelectorAll('.city-chip');
 const apiTimeElement = document.getElementById('api-time');
+const searchForm = document.getElementById('search-form');
 
 // Weather Data Elements
 const cityNameElement = document.getElementById('city-name');
@@ -31,16 +34,20 @@ const sunriseElement = document.getElementById('sunrise');
 const sunsetElement = document.getElementById('sunset');
 
 // State Management
-let isDarkMode = localStorage.getItem('darkMode') !== 'false'; // Default to true
-let lastSearchedCity = localStorage.getItem('lastCity') || 'New York';
-let apiResponseTimes = [];
+let isDarkMode = localStorage.getItem('darkMode') !== 'false';
+let lastSearchedCity = localStorage.getItem('lastCity') || DEFAULT_CITY;
+let retryRequest = null;
+let activeController = null;
+const apiResponseTimes = [];
 
 // Initialize Theme (Dark mode by default)
 if (isDarkMode) {
     document.body.classList.add('dark-mode');
     toggleThemeButton.textContent = '☀️';
+    toggleThemeButton.setAttribute('aria-label', 'Switch to light theme');
 } else {
     toggleThemeButton.textContent = '🌙';
+    toggleThemeButton.setAttribute('aria-label', 'Switch to dark theme');
 }
 
 // Set default dark mode in localStorage if not set
@@ -69,9 +76,13 @@ function showError(message) {
 }
 
 // Format Time
-function formatTime(timestamp) {
-    const date = new Date(timestamp * 1000);
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+function formatTime(timestamp, timezoneOffset = 0) {
+    return new Intl.DateTimeFormat('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'UTC'
+    }).format(new Date((timestamp + timezoneOffset) * 1000));
 }
 
 function getLastUpdatedTime() {
@@ -88,64 +99,84 @@ function updateAPITime(responseTime) {
     apiTimeElement.textContent = `${avgTime}s`;
 }
 
-// Fetch Weather Data (Optimized Async)
-const getWeather = async (city) => {
-    showLoading();
+function setSearchBusy(isBusy) {
+    searchButton.disabled = isBusy;
+}
+
+async function fetchWeather(params, request) {
+    if (activeController) activeController.abort();
+
+    activeController = new AbortController();
+    const controller = activeController;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, REQUEST_TIMEOUT_MS);
     const startTime = performance.now();
-    
+
+    showLoading();
+    setSearchBusy(true);
+    retryRequest = request;
+
     try {
-        const response = await fetch(
-            `${API_BASE_URL}/weather?q=${encodeURIComponent(city)}&units=metric&appid=${apiKey}`
-        );
-        
-        const endTime = performance.now();
-        const responseTime = ((endTime - startTime) / 1000).toFixed(2);
-        updateAPITime(parseFloat(responseTime));
-        
+        const query = new URLSearchParams({
+            ...params,
+            units: 'metric',
+            appid: apiKey
+        });
+        const response = await fetch(`${API_BASE_URL}/weather?${query}`, {
+            signal: controller.signal
+        });
         const data = await response.json();
 
-        if (response.ok) {
-            displayWeather(data);
-            localStorage.setItem('lastCity', city);
-        } else {
-            showError(data.message || 'City not found. Please try another city.');
-        }
-    } catch (error) {
-        console.error('Weather fetch error:', error);
-        showError('Network error. Please check your connection and try again.');
-    }
-};
+        updateAPITime((performance.now() - startTime) / 1000);
 
-// Fetch Weather by Coordinates (Geolocation)
-const getWeatherByCoords = async (lat, lon) => {
-    showLoading();
-    const startTime = performance.now();
-    
-    try {
-        const response = await fetch(
-            `${API_BASE_URL}/weather?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`
-        );
-        
-        const endTime = performance.now();
-        const responseTime = ((endTime - startTime) / 1000).toFixed(2);
-        updateAPITime(parseFloat(responseTime));
-        
-        const data = await response.json();
-
-        if (response.ok) {
-            displayWeather(data);
-            localStorage.setItem('lastCity', data.name);
-        } else {
-            showError('Unable to fetch weather for your location.');
+        if (!response.ok) {
+            const message = response.status === 404
+                ? 'City not found. Check the spelling and try again.'
+                : (data.message || 'Unable to fetch weather right now.');
+            showError(message);
+            return;
         }
+
+        displayWeather(data);
+        lastSearchedCity = data.name;
+        localStorage.setItem('lastCity', data.name);
     } catch (error) {
-        console.error('Geolocation weather fetch error:', error);
-        showError('Network error. Please check your connection and try again.');
+        if (timedOut) {
+            showError('The request took too long. Please try again.');
+        } else {
+            console.error('Weather fetch error:', error);
+            showError('Network error. Please check your connection and try again.');
+        }
+    } finally {
+        window.clearTimeout(timeoutId);
+        setSearchBusy(false);
+        if (activeController === controller) activeController = null;
     }
-};
+}
+
+function getWeather(city) {
+    const trimmedCity = city.trim();
+    if (!trimmedCity) return;
+    return fetchWeather({ q: trimmedCity }, { type: 'city', city: trimmedCity });
+}
+
+function getWeatherByCoords(lat, lon) {
+    return fetchWeather(
+        { lat: String(lat), lon: String(lon) },
+        { type: 'coords', lat, lon }
+    );
+}
 
 // Display Weather Data
 function displayWeather(data) {
+    if (!data?.main || !data?.sys || !data?.weather?.[0]) {
+        showError('Weather data was incomplete. Please try again.');
+        return;
+    }
+
     // Basic Info
     cityNameElement.textContent = data.name;
     countryElement.textContent = data.sys.country;
@@ -160,13 +191,14 @@ function displayWeather(data) {
     // Detailed Info
     feelsLikeElement.innerHTML = `Feels like: <strong>${Math.round(data.main.feels_like)}°C</strong>`;
     humidityElement.textContent = `${data.main.humidity}%`;
-    windElement.textContent = `${data.wind.speed} m/s`;
+    windElement.textContent = `${Number(data.wind?.speed ?? 0).toFixed(1)} m/s`;
     pressureElement.textContent = `${data.main.pressure} hPa`;
-    visibilityElement.textContent = `${(data.visibility / 1000).toFixed(1)} km`;
+    visibilityElement.textContent = `${((data.visibility ?? 0) / 1000).toFixed(1)} km`;
     
     // Sun Times
-    sunriseElement.textContent = formatTime(data.sys.sunrise);
-    sunsetElement.textContent = formatTime(data.sys.sunset);
+    const timezoneOffset = data.timezone ?? 0;
+    sunriseElement.textContent = formatTime(data.sys.sunrise, timezoneOffset);
+    sunsetElement.textContent = formatTime(data.sys.sunset, timezoneOffset);
     
     // Timestamp
     timestampElement.textContent = `Last updated: ${getLastUpdatedTime()}`;
@@ -202,7 +234,7 @@ function updateBackground(weatherCondition) {
     }
 }
 
-// Geolocation API Integration (98% accuracy)
+// Geolocation API Integration
 function getUserLocation() {
     if ('geolocation' in navigator) {
         geolocationButton.disabled = true;
@@ -249,7 +281,8 @@ function getUserLocation() {
 }
 
 // Event Listeners
-searchButton.addEventListener('click', () => {
+searchForm.addEventListener('submit', (event) => {
+    event.preventDefault();
     const city = searchInput.value.trim();
     if (city) {
         getWeather(city);
@@ -257,22 +290,26 @@ searchButton.addEventListener('click', () => {
     }
 });
 
-searchInput.addEventListener('keyup', (e) => {
-    if (e.key === 'Enter') {
-        searchButton.click();
-    }
-});
-
 geolocationButton.addEventListener('click', getUserLocation);
 
 retryButton.addEventListener('click', () => {
-    getWeather(lastSearchedCity);
+    if (!retryRequest) {
+        getWeather(lastSearchedCity);
+    } else if (retryRequest.type === 'coords') {
+        getWeatherByCoords(retryRequest.lat, retryRequest.lon);
+    } else {
+        getWeather(retryRequest.city);
+    }
 });
 
 toggleThemeButton.addEventListener('click', () => {
     isDarkMode = !isDarkMode;
     document.body.classList.toggle('dark-mode', isDarkMode);
     toggleThemeButton.textContent = isDarkMode ? '☀️' : '🌙';
+    toggleThemeButton.setAttribute(
+        'aria-label',
+        isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'
+    );
     localStorage.setItem('darkMode', isDarkMode);
 });
 
