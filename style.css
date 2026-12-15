@@ -123,6 +123,11 @@ body.dark-mode .container {
     cursor: not-allowed;
 }
 
+:where(button, input):focus-visible {
+    outline: 3px solid rgba(255, 255, 255, 0.85);
+    outline-offset: 3px;
+}
+
 .theme-btn {
     font-size: 1.5rem;
     padding: 10px 16px;
@@ -178,6 +183,12 @@ body.dark-mode .container {
     background: var(--accent-hover);
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(74, 144, 226, 0.4);
+}
+
+#search-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+    transform: none;
 }
 
 /* Popular Cities */
@@ -516,4 +527,12 @@ body.dark-mode .container {
     body { background: white; color: black; }
     .container { box-shadow: none; border: 1px solid #000; }
     .controls, .search, .popular-cities { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }
